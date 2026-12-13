@@ -46,11 +46,19 @@ let dump_file cmx = String.map (function '/' -> '.' | c -> c) cmx ^ ".dump"
 
 type step =
   | Annotations of string list  (** A command of [tools/fdo_annotations.exe]. *)
+  | Decode of string list  (** A command of [oxcaml-fdo-decode]. *)
+  | Link of
+      { objects : string list;
+        exe : string
+      }
+  | Cat of string
+  | To_file of string * step  (** The output of the step, in a file. *)
 
 (** Where a test runs. *)
 type platform =
   | Any
   | Linux
+  | Linux_amd64
 
 type test =
   | Unit of
@@ -81,7 +89,9 @@ let enabled_if ~platform =
   field "enabled_if"
     [ (match platform with
       | Any -> main
-      | Linux -> List [Atom "and"; main; linux]) ]
+      | Linux -> List [Atom "and"; main; linux]
+      | Linux_amd64 ->
+        List [Atom "and"; main; linux; equal "%{architecture}" "amd64"]) ]
 
 let diff ~platform name =
   let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
@@ -196,9 +206,14 @@ let stanzas = function
              | Some dir -> Some dir)
            compiles)
     in
-    let step = function
+    let rec step = function
       | Annotations args ->
         field "run" (atoms ("%{exe:tools/fdo_annotations.exe}" :: args))
+      | Decode args -> field "run" (atoms ("%{bin:oxcaml-fdo-decode}" :: args))
+      | Link { objects; exe } ->
+        field "run" (atoms (["%{bin:ocamlopt.opt}"; "-o"; exe] @ objects))
+      | Cat file -> field "run" (atoms ["cat"; file])
+      | To_file (file, s) -> field "with-stdout-to" [Atom file; step s]
     in
     let steps =
       match List.map step steps with
@@ -269,8 +284,33 @@ let pipeline ?ci_flags ?(configs = ["", []]) name ~sources ~stages checks =
              dump_file (dir suffix stage ^ "/" ^ module_ source ^ ".cmx"))
            source))
 
+(* For each of [sources], compiles it at -O3 with the metadata and the Linear
+   dump, links it into an executable and decodes its metadata, which is compared
+   with the dump. The metadata of the sources in [print] is printed. *)
+let metadata name ~sources ~print =
+  let module_ source = Filename.chop_extension source in
+  let cmx source = name ^ "/" ^ module_ source ^ ".cmx" in
+  let exe source = name ^ "/" ^ module_ source ^ ".exe" in
+  let metadata source = name ^ "." ^ module_ source ^ ".metadata" in
+  dumps name ~platform:Linux_amd64
+    (List.map
+       (fun source ->
+         compile ~output:(cmx source) ~dump:true
+           ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-dlinear"]
+           source)
+       sources)
+    (List.concat_map
+       (fun source ->
+         [ Link { objects = [cmx source]; exe = exe source };
+           To_file
+             (metadata source, Decode ["-dump-metadata"; "-binary"; exe source]);
+           compare_sets (dump_file (cmx source)) (metadata source) ])
+       sources
+    @ List.map (fun source -> Cat (metadata source)) print)
+
 let tests =
   [ Unit { name = "fdo_counters"; libraries = "ocamlcommon" };
+    Unit { name = "metadata_format"; libraries = "ocamlcommon" };
     unit "cmm_switch_counters";
     unit "selection_counters";
     unit "simplify_terminator_counters";
@@ -338,6 +378,12 @@ let tests =
       ~sources:["linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
       ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
       (fun ~dump _ -> [compare_sets (dump "cmm") (dump "linear")]);
+    (* The decoded metadata has every counter that reaches Linear, except those
+       of the instructions that peephole optimization deletes. That of
+       [actions.ml], which has every action, is printed. *)
+    metadata "metadata"
+      ~sources:["actions.ml"; "linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
+      ~print:["actions.ml"];
     Codegen
       { sources =
           [ "body_hash.ml";
