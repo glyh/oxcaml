@@ -47,6 +47,13 @@ module Bound = Fdo_profile.Bound
    propagating again after each. The result depends on the block order only
    through the order of these choices. *)
 
+(* CR yusumez: The check is sensitive to the counters of removed calls and
+   branches that Simplify fails to move to an edge, or moves to an edge with
+   another count (see the CRs in [Fdo_orphans] and
+   [Simplify_switch_expr.rebuild_arm]). A count is that of every version of a
+   position, so an entry counter that one inlined copy of a function loses makes
+   the entry disagree with the branches in every other version. *)
+
 let tolerance_absolute = 100.
 
 let tolerance_relative = 0.1
