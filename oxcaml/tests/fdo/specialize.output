@@ -184,29 +184,29 @@ call targets:
 *** FDO block frequencies for camlSpecialize__classify_0_15_code
   body: same
   entry: ["Specialize.classify":0]
-  block 1: 0
-  block 2: 0
-  block 3: 0
-  block 4: 0
-  block 5: 0
-  block 6: 0
-  edge entry -> 1: 0
-  edge 1 -> 2: 0 (derived)
-  edge 2 -> 3 ["Specialize.classify":0:fb7d32a7:3:branch]: 0
-  edge 2 -> 4 ["Specialize.classify":0:fb7d32a7:2:branch]: 0
-  edge 3 -> exit: 0 (derived)
-  edge 4 -> 5 ["Specialize.classify":0:fb7d32a7:9:branch]: 0
-  edge 4 -> 6 ["Specialize.classify":0:fb7d32a7:8:branch]: 0
-  edge 5 -> exit: 0 (derived)
-  edge 6 -> exit: 0 (derived)
+  block 1: 180
+  block 2: 180
+  block 3: 40
+  block 4: 140
+  block 5: 40
+  block 6: 100
+  edge entry -> 1: 180
+  edge 1 -> 2: 180 (derived)
+  edge 2 -> 4 ["Specialize.classify":0:fb7d32a7:2:branch]: 140
+  edge 4 -> 6 ["Specialize.classify":0:fb7d32a7:8:branch]: 100
+  edge 6 -> exit: 100 (derived)
+  edge 2 -> 3 ["Specialize.classify":0:fb7d32a7:3:branch]: 40
+  edge 3 -> exit: 40 (derived)
+  edge 4 -> 5 ["Specialize.classify":0:fb7d32a7:9:branch]: 40
+  edge 5 -> exit: 40 (derived)
 *** FDO block frequencies for camlSpecialize__bump_1_16_code
   body: same
   entry: ["Specialize.bump":0]
-  block 1: 0
-  block 2: 0
-  edge entry -> 1: 0
-  edge 1 -> 2: 0 (derived)
-  edge 2 -> exit: 0 (derived)
+  block 1: 40
+  block 2: 40
+  edge entry -> 1: 40
+  edge 1 -> 2: 40 (derived)
+  edge 2 -> exit: 40 (derived)
 *** FDO block frequencies for camlSpecialize__tally_2_17_code
   body: same
   entry: ["Specialize.tally":0]
@@ -245,7 +245,7 @@ call targets:
   edge entry -> 1: 0
   edge 1 -> 2: 0 (derived)
   edge 2 -> 3: 0 (derived)
-  edge 3 -> 4 ["Specialize.Make.count":0:6ae0ab8e:3:branch]: 0
+  edge 3 -> 4 ["Specialize.Make.count":0:6ae0ab8e:3:branch] ["Specialize.Make.count":0:6ae0ab8e:6:call] ["Specialize.classify":0 <- "Specialize.Make.count":0:6ae0ab8e:6:call]: 0
   edge 3 -> 16 ["Specialize.Make.count":0:6ae0ab8e:2:branch]: 0
   edge 4 -> 5 ["Specialize.classify":0:fb7d32a7:3:branch <- "Specialize.Make.count":0:6ae0ab8e:6:call]: 0
   edge 4 -> 6 ["Specialize.classify":0:fb7d32a7:2:branch <- "Specialize.Make.count":0:6ae0ab8e:6:call]: 0
@@ -258,7 +258,7 @@ call targets:
   edge 9 -> 15: 0 (derived)
   edge 10 -> 11 ["Specialize.Make.count":0:6ae0ab8e:15:branch]: 0
   edge 10 -> 12 ["Specialize.Make.count":0:6ae0ab8e:16:branch]: 0
-  edge 10 -> 13 ["Specialize.Make.count":0:6ae0ab8e:17:branch]: 0
+  edge 10 -> 13 ["Specialize.Make.count":0:6ae0ab8e:17:branch] ["Specialize.Make.count":0:6ae0ab8e:20:call] ["Specialize.bump":0 <- "Specialize.Make.count":0:6ae0ab8e:20:call]: 0
   edge 11 -> 15: 0 (derived)
   edge 12 -> 15: 0 (derived)
   edge 13 -> 14: 0 (derived)
@@ -285,7 +285,7 @@ call targets:
   block 14: 10
   block 15: 100
   block 16: 1
-  edge 3 -> 4 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:3:branch]: 100
+  edge 3 -> 4 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:3:branch] ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:6:call] ["Specialize.classify":0 <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:6:call]: 100
   edge 15 -> 3: 100 (derived)
   edge 4 -> 6 ["Specialize.classify":0:fb7d32a7:2:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:6:call]: 90
   edge 6 -> 8 ["Specialize.classify":0:fb7d32a7:8:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:6:call]: 80
@@ -295,7 +295,7 @@ call targets:
   edge 5 -> 10 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:9:branch]: 10
   edge 6 -> 7 ["Specialize.classify":0:fb7d32a7:9:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:6:call]: 10
   edge 7 -> 10: 10 (derived)
-  edge 10 -> 13 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:17:branch]: 10
+  edge 10 -> 13 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:17:branch] ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:20:call] ["Specialize.bump":0 <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:20:call]: 10
   edge 13 -> 14: 10 (derived)
   edge 14 -> 15: 10 (derived)
   edge 10 -> 11 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:15:branch]: 5
@@ -328,14 +328,14 @@ call targets:
   block 14: 30
   block 15: 80
   block 16: 1
-  edge 3 -> 4 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:3:branch]: 80
+  edge 3 -> 4 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:3:branch] ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call] ["Specialize.classify":0 <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call]: 80
   edge 15 -> 3: 80 (derived)
   edge 4 -> 6 ["Specialize.classify":0:fb7d32a7:2:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call]: 50
   edge 4 -> 5 ["Specialize.classify":0:fb7d32a7:3:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call]: 30
   edge 5 -> 10 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:9:branch]: 30
   edge 6 -> 7 ["Specialize.classify":0:fb7d32a7:9:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call]: 30
   edge 7 -> 10: 30 (derived)
-  edge 10 -> 13 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:17:branch]: 30
+  edge 10 -> 13 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:17:branch] ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:20:call] ["Specialize.bump":0 <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:20:call]: 30
   edge 13 -> 14: 30 (derived)
   edge 14 -> 15: 30 (derived)
   edge 6 -> 8 ["Specialize.classify":0:fb7d32a7:8:branch <- "Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:6:call]: 20
@@ -355,6 +355,8 @@ call targets:
 *** FDO block frequencies for camlSpecialize__Outer_5_20_code
   body: same
   entry: ["Specialize.Outer":0]
+  entry: ["Specialize.Outer":0:module("Specialize.Outer.Inner":0):0:call]
+  entry: ["Specialize.Make":0 <- "Specialize.Outer":0:module("Specialize.Outer.Inner":0):0:call]
   block 1: 0
   block 2: 0
   edge entry -> 1: 0
@@ -484,5 +486,7 @@ call targets:
   edge 2 -> escape: 0 (estimated in 0..1)
   edge 3 -> escape: 0 (estimated in 0..1)
 *** FDO block frequencies for camlSpecialize__entry: not profiled
-  edge 1 -> 3 ["Specialize":0:d5181672:5:branch]
-  edge 1 -> 2 ["Specialize":0:d5181672:6:branch]
+  edge 1 -> 6
+  edge 1 -> 2 ["Specialize":0:d5181672:2:call]
+  edge 3 -> 5 ["Specialize":0:d5181672:5:branch]
+  edge 3 -> 4 ["Specialize":0:d5181672:6:branch]
