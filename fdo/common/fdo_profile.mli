@@ -32,12 +32,10 @@
 
     The counts form a forest of inverse tries over position hashes: each root
     counts a position over all its contexts, and walking down refines it by its
-    static context (the positions it was inlined through), then by its dynamic
-    one (the calls that led to its function), innermost first. A query counts
-    one copy of the code: the executions with exactly the counter's inlining
-    stack, not those of copies inlined further into callers. When the querying
-    build inlines a call that the profiled build made, the count of that dynamic
-    level carries over. *)
+    context, innermost first: the positions it was inlined through, then the
+    calls that led to its function. The count of a counter is the number of
+    times its position ran in a context that starts with its inlining stack,
+    whether the profiled build inlined each of those calls or made it. *)
 
 type t
 
@@ -60,12 +58,12 @@ type bigstring =
 val register_mmap : (string -> bigstring) -> unit
 
 (** What the profile says about a counter's execution count: [lower] is what it
-    recorded for exactly this copy, [upper] adds what might also be its
-    executions (e.g. paths that lost their dynamic context on the way), and
-    [estimate] is the likeliest value in between, when there is a basis for one.
-    They agree when the profile has the counter's whole context. A position the
-    profile has no root for was never executed if the profiled build had it
-    ([0, 0]), and is unknown otherwise ({!unbounded}). *)
+    recorded in the counter's context, [upper] adds what might also be its
+    executions (e.g. paths that lost their context on the way), and [estimate]
+    is the likeliest value in between, when there is a basis for one. They agree
+    when the profile has the counter's whole context. A position the profile has
+    no root for was never executed if the profiled build had it ([0, 0]), and is
+    unknown otherwise ({!unbounded}). *)
 module Bound : sig
   type t =
     { lower : float;
@@ -118,7 +116,9 @@ val body_status :
   Body_status.t
 
 (** The entry positions of the functions that calls from the call site reached,
-    with their positive counts in the call site's context. *)
+    with the positive counts of their entries in the call site's context:
+    {!count}'s estimate for the entry inlined at the call site, or its upper
+    bound when there is no estimate. *)
 val call_targets :
   t -> Fdo_counter.t -> (Fdo_counter.Position_hash.t * int64) list
 
@@ -132,9 +132,7 @@ module Node : sig
     { hash : Fdo_counter.Position_hash.t;  (** Of the edge into the node. *)
       depth : int;  (** 1 for roots. *)
       count : int64;  (** Of the paths through the node. *)
-      ending : int64;  (** Of the paths that end at it. *)
-      static_below : int64
-          (** Of the paths whose static context continues below it. *)
+      ending : int64  (** Of the paths that end at it. *)
     }
 end
 
@@ -168,16 +166,11 @@ module Writer : sig
 
   val create : unit -> t
 
-  (** Adds [count] to every node along [static] then [dynamic], innermost first.
-  *)
-  val add :
-    t ->
-    static:Fdo_counter.Hashed.t ->
-    dynamic:Fdo_counter.Hashed.t ->
-    count:int64 ->
-    unit
+  (** Adds [count] to every node along a path: a counter, then the calls that
+      led to its function, innermost first. *)
+  val add : t -> Fdo_counter.Hashed.t -> count:int64 -> unit
 
-  (** {!add}, for a counter without dynamic context. *)
+  (** {!add}, for a counter without further context. *)
   val add_counter : t -> Fdo_counter.t -> count:int64 -> unit
 
   (** Records the body hash of a function of the profiled build, by the hash of

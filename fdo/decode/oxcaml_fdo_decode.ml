@@ -145,7 +145,7 @@ let write_profile elf ~filename =
       Fdo_sample_decode.process_sample decoder
         ~code_byte:(Elf_info.code_byte elf) ~branches
         ~f:(fun { static; dynamic } ->
-          Fdo_profile.Writer.add writer ~static ~dynamic ~count));
+          Fdo_profile.Writer.add writer (static @ dynamic) ~count));
   Fdo_profile.Writer.write writer ~filename;
   Printf.eprintf "%s: %Ld taken branches; wrote %s\n" !binary !taken_branches
     filename

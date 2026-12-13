@@ -52,7 +52,6 @@ exception Error of string
     entry:
       hash              u32    of the position on the edge into the node
       count             i64    of the paths through the node
-      static below      i64    of those whose static context continues below
       node              u64    offset of the node's children
 
     A node's counts are in the entry that leads to it, so the paths ending at a
@@ -133,7 +132,7 @@ module Entries = struct
       entry_size : int
     }
 
-  let node_entry_size = 28
+  let node_entry_size = 20
 
   let body_entry_size = 8
 
@@ -204,15 +203,9 @@ module Handle = struct
 
   let count raw t = Raw.count raw (t + 4)
 
-  let static_below raw t =
-    let below = Raw.count raw (t + 12) in
-    if Int64.compare below (count raw t) > 0
-    then Raw.corrupted raw "more static paths below a node than through it";
-    below
-
   let children raw t =
     Entries.read raw ~entry_size:Entries.node_entry_size
-      (Raw.offset raw (t + 20))
+      (Raw.offset raw (t + 12))
 
   (* The counts of the paths ending at the node and of those continuing into its
      children. *)
@@ -235,9 +228,6 @@ module Handle = struct
     ending, continuing
 
   let child raw t hash = Entries.find raw (children raw t) hash
-
-  (* The paths of this copy of the code (see the .mli). *)
-  let copy_count raw t = Int64.sub (count raw t) (static_below raw t)
 end
 
 type t =
@@ -420,7 +410,9 @@ end
    we should be able to fall back to gradually more unspecialized versions. The
    counter representation will change once the whole FDO stack lands, at which
    point it will be easier to do this. *)
-let count t counter : Bound.t =
+(* The count of the paths that start at the root [node] and continue through
+   [context]. *)
+let count_in_context t node context : Bound.t =
   let float = Int64.to_float in
   (* [lost]: the paths that ended at the nodes passed so far, with less context
      than the counter has, which may or may not be its executions. [scale]: by
@@ -428,7 +420,7 @@ let count t counter : Bound.t =
      split among the contexts like the continuing paths. *)
   let rec descend node ~lost ~scale : _ -> Bound.t = function
     | [] ->
-      let count = float (Handle.copy_count t.raw node) in
+      let count = float (Handle.count t.raw node) in
       let upper = count +. float lost in
       { lower = count;
         upper;
@@ -456,31 +448,14 @@ let count t counter : Bound.t =
             estimate = None
           })
   in
+  descend node ~lost:0L ~scale:1. context
+
+let count t counter : Bound.t =
   let position = Fdo_counter.position counter in
   match find_root t (Fdo_counter.Position.hash position) with
-  | Some node ->
-    descend node ~lost:0L ~scale:1. (Fdo_counter.inlining_stack counter)
+  | Some node -> count_in_context t node (Fdo_counter.inlining_stack counter)
   | None ->
     if position_existed t position then Bound.exact 0. else Bound.unbounded
-
-let callsite_count t ~callee callsite =
-  let rec walk node = function
-    | [] -> Handle.count t.raw node
-    | position :: rest -> (
-      match Handle.child t.raw node (Fdo_counter.Position.hash position) with
-      | Some child -> walk child rest
-      | None ->
-        if position_existed t position
-        then fst (Handle.split t.raw node)
-        else Handle.count t.raw node)
-  in
-  match find_root t callee with
-  | None -> 0L
-  | Some root -> (
-    let position = Fdo_counter.position callsite in
-    match Handle.child t.raw root (Fdo_counter.Position.hash position) with
-    | None -> 0L
-    | Some node -> walk node (Fdo_counter.inlining_stack callsite))
 
 let call_targets t callsite =
   match
@@ -489,19 +464,30 @@ let call_targets t callsite =
   with
   | None -> []
   | Some node ->
+    (* The entry of a callee, as if inlined at the call site. *)
+    let context =
+      Fdo_counter.position callsite :: Fdo_counter.inlining_stack callsite
+    in
     let children = Handle.children t.raw node in
     List.init children.length (Entries.hash_at t.raw children)
     |> List.filter_map (fun callee ->
-        let count = callsite_count t ~callee callsite in
-        if Int64.compare count 0L > 0 then Some (callee, count) else None)
+        match find_root t callee with
+        | None -> None
+        | Some root ->
+          let ({ estimate; upper; lower = _ } : Bound.t) =
+            count_in_context t root context
+          in
+          let count =
+            Int64.of_float (Float.round (Option.value estimate ~default:upper))
+          in
+          if Int64.compare count 0L > 0 then Some (callee, count) else None)
 
 module Node = struct
   type t =
     { hash : Hash.t;
       depth : int;
       count : int64;
-      ending : int64;
-      static_below : int64
+      ending : int64
     }
 end
 
@@ -531,8 +517,7 @@ let iter_forest t (roots : Entries.t) ~f =
       { Node.hash = Handle.hash t.raw node;
         depth;
         count = Handle.count t.raw node;
-        ending = fst (Handle.split t.raw node);
-        static_below = Handle.static_below t.raw node
+        ending = fst (Handle.split t.raw node)
       };
     walk_entries (depth + 1) (Handle.children t.raw node)
   and walk_entries depth (entries : Entries.t) =
@@ -560,20 +545,15 @@ let iter_call_targets t ~f =
           f ~callsite ~callee:(Handle.hash t.raw child)))
 
 (* Each node of the trie, indented by depth, with its count, then how much of it
-   ended at the node (without further context) and how much is of this copy of
-   the code, when that is not all of it. *)
+   ended at the node (without further context), when that is not all of it. *)
 let print ~name ppf t =
-  iter t ~f:(fun { hash; depth; count; ending; static_below } ->
-      let part what n =
-        if Int64.equal n 0L || Int64.equal n count
-        then ""
-        else Printf.sprintf ", %Ld %s" n what
-      in
-      Format.fprintf ppf "%s%s: %Ld%s%s@."
+  iter t ~f:(fun { hash; depth; count; ending } ->
+      Format.fprintf ppf "%s%s: %Ld%s@."
         (String.make (2 * depth) ' ')
         (name hash) count
-        (part "without further context" ending)
-        (part "of this copy" (Int64.sub count static_below)));
+        (if Int64.equal ending 0L || Int64.equal ending count
+         then ""
+         else Printf.sprintf ", %Ld without further context" ending));
   Format.fprintf ppf "bodies:@.";
   iter_bodies t ~f:(fun hash body_hash ->
       Format.fprintf ppf "  %s %a@." (name hash) Fdo_counter.Body_hash.print
@@ -591,12 +571,10 @@ module Writer = struct
   module Node = struct
     type t =
       { mutable count : int64;
-        mutable static_below : int64;
         children : t Hash.Tbl.t
       }
 
-    let create () =
-      { count = 0L; static_below = 0L; children = Hash.Tbl.create 4 }
+    let create () = { count = 0L; children = Hash.Tbl.create 4 }
 
     let child table hash =
       match Hash.Tbl.find_opt table hash with
@@ -618,25 +596,20 @@ module Writer = struct
     if not (Hash.Tbl.mem t.bodies hash)
     then Hash.Tbl.add t.bodies hash body_hash
 
-  let add_path roots path ~static_depth ~count =
-    let (_ : Node.t Hash.Tbl.t * int) =
+  let add_path roots path ~count =
+    let (_ : Node.t Hash.Tbl.t) =
       List.fold_left
-        (fun (table, depth) hash ->
+        (fun table hash ->
           let (node : Node.t) = Node.child table hash in
           node.count <- Int64.add node.count count;
-          if depth < static_depth
-          then node.static_below <- Int64.add node.static_below count;
-          node.children, depth + 1)
-        (roots, 1) path
+          node.children)
+        roots path
     in
     ()
 
-  let add t ~static ~dynamic ~count =
-    add_path t.roots (static @ dynamic) ~static_depth:(List.length static)
-      ~count
+  let add t path ~count = add_path t.roots path ~count
 
-  let add_counter t counter ~count =
-    add t ~static:(Fdo_counter.hash counter) ~dynamic:[] ~count
+  let add_counter t counter ~count = add t (Fdo_counter.hash counter) ~count
 
   (* The first level of the tries of function entries, inverted: the call sites
      whose calls reached each function. *)
@@ -647,8 +620,7 @@ module Writer = struct
         if Hash.is_function_entry callee
         then
           Hash.Tbl.iter
-            (fun callsite _ ->
-              add_path index [callsite; callee] ~static_depth:0 ~count:0L)
+            (fun callsite _ -> add_path index [callsite; callee] ~count:0L)
             node.children)
       t.roots;
     index
@@ -666,7 +638,6 @@ module Writer = struct
   let add_entry buf (hash, (node : Node.t), offset) =
     add_hash buf hash;
     Buffer.add_int64_le buf node.count;
-    Buffer.add_int64_le buf node.static_below;
     add_offset buf offset
 
   let add_entries buf entries =

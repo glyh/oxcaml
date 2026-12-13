@@ -44,21 +44,20 @@ let profile () =
       P.Writer.add_body w (C.Function.entry_position_hash function_) body_hash)
     [g, g_body; f1, f1_body; f2, f2_body];
   (* 100 calls of the out-of-line [g] from [c2]. *)
-  P.Writer.add w ~static:(C.hash entry) ~dynamic:(C.hash c2) ~count:100L;
-  P.Writer.add w ~static:(C.hash branch) ~dynamic:(C.hash c2) ~count:100L;
-  (* 900 executions of the copy of [g] inlined at [c1], whose entry counter is
-     lost. *)
-  P.Writer.add w
-    ~static:(C.hash (C.inline branch ~at:c1))
-    ~dynamic:[] ~count:900L;
+  P.Writer.add w (C.hash entry @ C.hash c2) ~count:100L;
+  P.Writer.add w (C.hash branch @ C.hash c2) ~count:100L;
+  (* 900 executions of the copy of [g] inlined at [c1]. *)
+  P.Writer.add_counter w (C.inline entry ~at:c1) ~count:900L;
+  P.Writer.add_counter w (C.inline branch ~at:c1) ~count:900L;
   P.Writer.to_profile w
 
 let () =
   let p = profile () in
-  print_bound "entry of the out-of-line g" (P.count p entry);
-  print_bound "branch of the out-of-line g" (P.count p branch);
+  (* Without context: the out-of-line [g] and its inlined copy together. *)
+  print_bound "entry of g" (P.count p entry);
+  print_bound "branch of g" (P.count p branch);
   print_bound "branch of g inlined at c1" (P.count p (C.inline branch ~at:c1));
-  (* The profiled build made a call at [c2]: its level was dynamic. *)
+  (* The profiled build made a call at [c2]. *)
   print_bound "branch of g inlined at c2" (P.count p (C.inline branch ~at:c2));
   (* [f1] existed, with this body, but its call site [c3] was never reached. *)
   print_bound "branch of g inlined at c3"
@@ -91,12 +90,10 @@ let () =
     (fun (fn, bh) -> P.Writer.add_body w (C.Function.entry_position_hash fn) bh)
     [h, h_body; f1, f1_body; f2, f2_body; foo, body_hash 1; bar, body_hash 2];
   P.Writer.add w
-    ~static:(C.hash (C.function_entry foo))
-    ~dynamic:(C.hash (C.inline c ~at:c1))
+    (C.hash (C.function_entry foo) @ C.hash (C.inline c ~at:c1))
     ~count:100L;
   P.Writer.add w
-    ~static:(C.hash (C.function_entry bar))
-    ~dynamic:(C.hash (C.inline c ~at:c2))
+    (C.hash (C.function_entry bar) @ C.hash (C.inline c ~at:c2))
     ~count:500L;
   let p = P.Writer.to_profile w in
   let name hash =
@@ -118,20 +115,19 @@ let () =
   show "inlined c at c2" (C.inline c ~at:c2);
   show "inlined c at edited c1" (C.inline c ~at:(call f1 (body_hash 0xed) 0))
 
-(* Paths without dynamic context may be any copy's: they widen the bounds of the
-   copies that the profiled build did not inline, and the estimate splits them
-   like the paths that have the context. *)
+(* Paths that lost their context may be of any context: they widen the bounds of
+   the counters with more context, and the estimate splits them like the paths
+   that have the context. *)
 let () =
   let w = P.Writer.create () in
   P.Writer.add_body w (C.Function.entry_position_hash g) g_body;
   P.Writer.add_body w (C.Function.entry_position_hash f2) f2_body;
-  P.Writer.add w ~static:(C.hash branch) ~dynamic:(C.hash c2) ~count:30L;
-  P.Writer.add w ~static:(C.hash branch) ~dynamic:[] ~count:10L;
+  P.Writer.add w (C.hash branch @ C.hash c2) ~count:30L;
+  P.Writer.add w (C.hash branch) ~count:10L;
   let p = P.Writer.to_profile w in
   print_bound "branch of g inlined at c2, with lost context"
     (P.count p (C.inline branch ~at:c2));
-  print_bound "branch of the out-of-line g, with lost context"
-    (P.count p branch)
+  print_bound "branch of g, with lost context" (P.count p branch)
 
 let () =
   let p = profile () in
