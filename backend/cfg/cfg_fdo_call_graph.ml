@@ -37,6 +37,12 @@ open! Int_replace_polymorphic_compare
    indirect calls resolve to the actual functions; a call the profile knows
    nothing about keeps its static callee. *)
 
+(* CR yusumez: A count is that of every version of a position. The blocks of the
+   out-of-line code of a function that is mostly inlined then have the counts of
+   all its inlined copies, and its calls are weighted here again, on top of
+   their weights in the callers that the function is inlined into. A count per
+   copy (one field in the profile, one query) would fix it. *)
+
 let callee_of_terminator (terminator : Cfg.terminator) =
   match terminator with
   | Call { op; label_after = _ } | Tailcall_func op | Call_no_return op ->
