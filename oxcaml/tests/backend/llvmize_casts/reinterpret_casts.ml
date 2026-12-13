@@ -15,6 +15,7 @@ let fundecl ~arg ~returns (cast : reinterpret_cast) =
     fun_codegen_options = [];
     fun_poll = Default_poll;
     fun_dbg = dbg;
+    fun_fdo_entry_annotation = Fdo_annotation.With_body_hash.empty;
     fun_ret_type = returns
   }
 
