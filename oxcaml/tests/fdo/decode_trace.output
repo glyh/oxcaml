@@ -5,6 +5,8 @@ branch ? -> "Decode_trace.(fun)@param,run,Popaque,3":0
 branch "Decode_trace.(fun)@param,run,Popaque,3":0 -> "Decode_trace.run":0
   count "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
   tail_call "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+  count "Decode_trace.run":0:0b6a07c6:2:call | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+  count "Decode_trace.inlined":0 <- "Decode_trace.run":0:0b6a07c6:2:call | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
   count "Decode_trace.run":0 | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
 branch "Decode_trace.run":0 -> "Decode_trace.outside":0
   count "Decode_trace.run":0:0b6a07c6:0:call | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
