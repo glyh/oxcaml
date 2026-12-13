@@ -46,6 +46,8 @@ function "Actions.inlined":0
   tail_call callsite_counter("Actions.inlined":0:6fcbb642:6:call)
 function "Actions.inlines":0
   executed fdo_annotation("Actions.inlines":0)
+  executed fdo_annotation("Actions.inlines":0:915a3e01:0:call)
+  executed fdo_annotation("Actions.inlined":0 <- "Actions.inlines":0:915a3e01:0:call)
   taken fdo_annotation("Actions.inlined":0:6fcbb642:3:branch <- "Actions.inlines":0:915a3e01:0:call)
   fallthrough fdo_annotation("Actions.inlined":0:6fcbb642:2:branch <- "Actions.inlines":0:915a3e01:0:call)
   call callsite_counter("Actions.inlined":0:6fcbb642:6:call <- "Actions.inlines":0:915a3e01:0:call)
