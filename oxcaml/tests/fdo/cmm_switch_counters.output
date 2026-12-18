@@ -48,7 +48,7 @@ lookup cluster:
   fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
                  "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
   (load_mut val
-    (+a L:"camlCmm_switch_counters__1":out_of_heap_data_pointer (<< x/8 3))))
+    (+p L:"camlCmm_switch_counters__1":out_of_heap_data_pointer (<< x/8 3))))
   on edges: "Test.f":0:00000001:5:branch "Test.f":0:00000001:4:branch
     "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
