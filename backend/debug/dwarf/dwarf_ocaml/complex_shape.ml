@@ -543,6 +543,44 @@ let unboxed_record_layout fields =
   | [(_, _, _, layout)] -> layout
   | _ -> Layout.product (List.map (fun (_, _, _, ly) -> ly) fields)
 
+(* A [Record_mixed] record whose single field is not addressable (an inherit
+   field) is boxed according to the field's layout, which need not produce a
+   block. Returns [None] if the record is an ordinary block, and otherwise its
+   runtime shape: a wrapper around the boxed field, or an unknown value if we
+   cannot describe it. *)
+let non_block_singleton_record_shape ~field_name (element : Layout.t) :
+    RS.t option =
+  let as_record field_type =
+    RS.record_attribute_unboxed
+      ~contents:(RS.mixed_block_field ~field_type ~label:field_name)
+  in
+  match element with
+  | Addressable _ | Product _
+  | Base (Scannable | Word | Bits64 | Vec128 | Vec256 | Vec512 | Mask) ->
+    None
+  | Univar _ | Genvar _ -> Some (RS.unknown Value)
+  | Base Float64 -> Some (as_record (RS.predef Float))
+  | Base Void ->
+    let unit =
+      RS.constructor_with_tuple_arg ~name:"()" ~is_constant:true ~args:[]
+    in
+    Some (as_record (RS.variant [unit]))
+  | Base (Bits32 | Float32) when Arch.size_addr < 8 -> None
+  | Base Bits8 -> Some (as_record (RS.predef Int8))
+  | Base Bits16 -> Some (as_record (RS.predef Int16))
+  | Base (Untagged_immediate | Bits32) -> Some (as_record (RS.predef Int))
+  (* In particular, we cannot describe a tagged float32 bit pattern. *)
+  | Base Float32 -> Some (RS.unknown Value)
+
+let non_block_record_shape fields (kind : S.record_kind) : RS.t option =
+  match fields, kind with
+  | [(field_name, _, _, _)], Record_mixed [| element |] ->
+    non_block_singleton_record_shape ~field_name element
+  | ( _,
+      ( Record_boxed | Record_floats | Record_mixed _ | Record_unboxed
+      | Record_unboxed_product ) ) ->
+    None
+
 let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
     (type_layout : Layout.t option) : t =
   let unknown_shape_exn =
@@ -771,31 +809,35 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
         f "unboxed record expected to be of layout %a, but got: %a" pp_layout
           (unboxed_record_layout fields)
           pp_layout ly)
-  | Record { fields; kind = Record_boxed }, (None | Some (Base Scannable))
-  | Record { fields; kind = Record_floats }, (None | Some (Base Scannable))
-  | Record { fields; kind = Record_mixed _ }, (None | Some (Base Scannable))
-    -> (
-    try
-      let source_level_fields =
-        List.map
-          (fun (field_name, _, field_type, field_layout) ->
-            let shape =
-              type_shape_to_complex_shape ~cache ~rec_env field_type
-                field_layout
-            in
-            Some field_name, shape)
-          fields
-      in
-      let fields = lay_out_into_mixed_block_exn ~source_level_fields in
-      runtime (RS.record_mixed fields)
-    with Layout_missing ->
-      runtime (RS.unknown Value)
-      (* should only be raised by [lay_out_into_mixed_block_exn] at the
-         moment *)
-      (* CR sspies: In the future, if the inner layouts become options, we need
-         to use [type_shape_to_complex_shape_exn] here and catch the
-         exception. *)
-    )
+  | ( Record
+        { fields;
+          kind = (Record_boxed | Record_floats | Record_mixed _) as kind
+        },
+      (None | Some (Base Scannable)) ) -> (
+    match non_block_record_shape fields kind with
+    | Some shape -> runtime shape
+    | None -> (
+      try
+        let source_level_fields =
+          List.map
+            (fun (field_name, _, field_type, field_layout) ->
+              let shape =
+                type_shape_to_complex_shape ~cache ~rec_env field_type
+                  field_layout
+              in
+              Some field_name, shape)
+            fields
+        in
+        let fields = lay_out_into_mixed_block_exn ~source_level_fields in
+        runtime (RS.record_mixed fields)
+      with Layout_missing ->
+        runtime (RS.unknown Value)
+        (* should only be raised by [lay_out_into_mixed_block_exn] at the
+           moment *)
+        (* CR sspies: In the future, if the inner layouts become options, we
+           need to use [type_shape_to_complex_shape_exn] here and catch the
+           exception. *)
+      ))
   | ( Record { fields; kind = Record_boxed | Record_mixed _ | Record_floats },
       Some ((Product _ | Base _) as ly) ) ->
     err_or_unknown_exn (fun f ->

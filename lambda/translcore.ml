@@ -1090,6 +1090,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       in
       let sem = add_barrier_to_read (transl_unique_barrier ubr) sem in
       let prim_and_args =
+        match Lambda.record_box_layout lbl.lbl_inherit record_repres with
+        | Some layout -> Some (Punbox layout, [targ])
+        | None ->
         match record_repres with
           Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
@@ -2749,9 +2752,11 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
     | None -> false (* unboxed is not on heap *)
     | Some m -> is_heap_mode m
   in
+  let first_label, _, _ = fields.(0) in
+  let box_layout = Lambda.record_box_layout first_label.lbl_inherit repres in
   match opt_init_expr with
   | Some (init_expr, init_expr_sort, init_repres, _)
-    when on_heap && size >= Config.max_young_wosize
+    when on_heap && size >= Config.max_young_wosize && Option.is_none box_layout
          && Lambda.equal_record_representation_up_to_value_kinds
               repres init_repres ->
     (* Take a shallow copy of the init record, then mutate the fields
@@ -2900,6 +2905,11 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
       then Mutable
       else Immutable in
     let lam =
+      match box_layout with
+      | Some layout ->
+          (* Even a constant must follow the layout's boxing convention. *)
+          Lprim (Pbox (layout, Option.get mode), ll, of_location ~scopes loc)
+      | None ->
       try
         if mut = Mutable then raise Not_constant;
         let cl = List.map extract_constant ll in

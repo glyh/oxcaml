@@ -206,13 +206,75 @@ Error: This variant or record definition does not match that of type "t"
        This is an inherit field and the original is not.
 |}]
 
-(* CR zeisbach: add tests that confirm these work. *)
+(* Boxed records with [inherit] fields have unboxed versions *)
 
+(* CR box: [t] should be [value non_pointer] and [w] should be
+   [value non_pointer64] once inherit singletons get the kind of their box. *)
 type t = { inherit a : int8# }
+type u : bits8 = t#
+type w = { inherit w : int32_u }
+(* Not a flat float record *)
+type tf = { inherit x : float }
+type uf = tf#
+type ('a : any) tp = { inherit a : 'a }
+type ('a : any) up = 'a tp#
 [%%expect{|
 type t = { inherit a : int8#; }
+type u = t#
+type w = { inherit w : int32_u; }
+type tf = { inherit x : float; }
+type uf = tf#
+type ('a : any) tp = { inherit a : 'a; }
+type ('a : any) up = 'a tp#
 |}]
 
+(* Check the externality implied by the record layout through a with-bound. *)
+(* CR box: These should succeed once inherit singletons get the kind of their
+   box. *)
+type 'a outer : value mod external_ with 'a
+type 'a outer64 : value mod external64 with 'a
+type s : value mod external_ = t outer
+type s64 : value mod external64 = w outer64
+[%%expect{|
+type 'a outer : value mod external_ with 'a
+type 'a outer64 : value mod external64 with 'a
+Line 3, characters 0-38:
+3 | type s : value mod external_ = t outer
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t outer" is value
+         because of the definition of outer at line 1, characters 0-43.
+       But the kind of type "t outer" must be a subkind of value mod external_
+         because of the definition of s at line 3, characters 0-38.
+|}]
+
+(* CR box: This should succeed once we refine [any box] to [bits8 box]
+   for [int8# tp]. *)
+type ti : value non_pointer = int8# tp
+[%%expect{|
+Line 1, characters 0-38:
+1 | type ti : value non_pointer = int8# tp
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "int8# tp" is value
+         because of the definition of tp at line 7, characters 0-39.
+       But the layout of type "int8# tp" must be a sublayout of
+           value non_pointer
+         because of the definition of ti at line 1, characters 0-38.
+       Note: The layout of immediate is value non_pointer.
+|}]
+
+(* Unlike an ordinary record, this one is itself a boxed float. *)
+type t : value non_float = { inherit x : float# }
+[%%expect{|
+Line 1, characters 0-49:
+1 | type t : value non_float = { inherit x : float# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value
+         because it's a boxed record type.
+       But the layout of type "t" must be a sublayout of value non_float
+         because of the annotation on the declaration of the type t.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+|}]
 
 type t = { a : int; inherit b : int8# }
 [%%expect{|

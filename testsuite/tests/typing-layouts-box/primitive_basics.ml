@@ -1,6 +1,6 @@
 (* TEST
  include stdlib_stable;
- flags = "-extension layouts_alpha";
+ flags = "-extension layouts_alpha -extension layout_poly_alpha";
  flambda2;
  { expect; expect.opt; }
 *)
@@ -60,9 +60,6 @@ val eq_i32 : int32_u -> int32_u -> bool = <fun>
 val eq_i64 : int64_u -> int64_u -> bool = <fun>
 val eq_n : nativeint_u -> nativeint_u -> bool = <fun>
 |}]
-
-(* CR box: when we have [inherit] on boxed records, we can add this to the
-   invariants checked by the property-based tests. *)
 
 (* [int64_u] and [nativeint_u] are addressable, so they are boxed like a record
    with a single field. *)
@@ -251,6 +248,75 @@ let () =
   assert (eq_i8 (unbox_addr b).#a #42s);
   assert (eq_i8 (unbox_singleton b).#a #42s)
 [%%expect{|
+|}]
+
+(* Boxed [inherit] singletons are laid out like [box] of their field, so direct
+   construction, projection and matching agree with [box] and [unbox]. *)
+
+type f32r = { inherit f32 : float32_u }
+type fr = { inherit f : float# }
+type sr = { inherit s : int8# singleton }
+(* Not a flat float record, so it has an unboxed version *)
+type vr = { inherit v : float }
+[%%expect{|
+type f32r = { inherit f32 : float32_u; }
+type fr = { inherit f : float#; }
+type sr = { inherit s : int8# singleton; }
+type vr = { inherit v : float; }
+|}]
+
+(* Constants, and projection and matching on [box]ed values *)
+let () =
+  check_shape (hide (box #3.25s)) { f32 = #3.25s };
+  check_tagged { f32 = #3.25s } (float32_bits 3.25s);
+  check_shape (hide (box #3.25)) { f = #3.25 };
+  assert (Obj.tag (Obj.repr { f = #3.25 }) = Obj.double_tag);
+  check_shape (hide (box #{ a = #42s })) { s = #{ a = #42s } };
+  assert (Obj.tag (Obj.repr { v = 3.25 }) = 0);
+  let { f } = hide (box #{ f = #3.25 }) in
+  assert (float_bits_equal (box_float f) 3.25);
+  let floats = Array.make 2 (hide { f = #3.25 }) in
+  assert (float_bits_equal (box_float floats.(1).f) 3.25);
+  let r = hide (box #{ v = 3.25 }) in
+  let #{ v } = unbox r in
+  assert (r.v = 3.25 && v = 3.25)
+[%%expect{|
+|}]
+
+(* Layout-polymorphic construction, projection and matching *)
+type ('a : any) binh = { inherit b : 'a }
+let () =
+  let[@inline never] poly_ mk x = { b = x } in
+  let[@inline never] poly_ get r = r.b in
+  let[@inline never] poly_ get_match { b } = b in
+  let i8 = mk #42s and f32 = mk #3.25s and f = mk #3.25 in
+  (* Same scalar, but an addressable specialization needs a block. *)
+  let addr = mk #{ a = #42s } in
+  check_shape (hide (box #{ a = #42s })) addr;
+  assert (eq_i8 (get addr).#a #42s);
+  assert (get_match (mk "hello") = "hello");
+  check_shape (hide (box #{ b = #42s })) i8;
+  check_shape (hide (box #3.25s)) f32;
+  check_shape (hide (box #3.25)) f;
+  check_shape (hide (box #())) (mk #());
+  (* Tagged on 64-bit targets, boxed on 32-bit targets *)
+  check_tagged (mk (unbox_int32 42l)) 42;
+  assert (eq_i8 (get i8) #42s && eq_i8 (get_match i8) #42s);
+  assert (eq_i8 (unbox (hide i8)).#b #42s);
+  assert (f32_bits_equal (get_match f32) #3.25s);
+  assert (float_bits_equal (box_float (get (hide f))) 3.25)
+[%%expect{|
+type ('a : any) binh = { inherit b : 'a; }
+|}]
+
+(* Printing a specialization must not try to read field 0 of an immediate. *)
+let small = { b = #42s }
+let empty = { b = #() }
+let ordinary = { b = "hello" }
+[%%expect{|
+val small : int8# binh = {b = <abstr>}
+val empty : unit# binh = {b = <void>}
+val ordinary : string binh = {b = "hello"}
 |}]
 
 type inner = #{ ix : int; iy : int }

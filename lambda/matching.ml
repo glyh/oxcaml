@@ -2774,6 +2774,9 @@ let get_expr_args_record ~scopes head
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
       let access, sort, layout =
+        match Lambda.record_box_layout lbl.lbl_inherit lbl_repres with
+        | Some layout -> Lprim (Punbox layout, [arg], loc), lbl_sort, lbl_layout
+        | None ->
         match lbl_repres with
         | Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->

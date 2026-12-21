@@ -668,6 +668,7 @@ and record_representation =
   | Record_float
   | Record_ufloat
   | Record_mixed of mixed_block_shape
+  (** Field layouts, not necessarily a block. See [record_box_layout]. *)
 
 (** Compare to [Types.constructor_representation]. *)
 and constructor_representation =
@@ -1548,6 +1549,12 @@ val mod_field:
   module_representation -> primitive
 
 val structured_constant_layout : structured_constant -> layout
+
+(** [Some layout] if construction and projection must use [Pbox] and
+    [Punbox] at this layout: the record has a single [inherit] field whose
+    layout is not addressable. An addressable [inherit] field is laid out like
+    an ordinary field. *)
+val record_box_layout : inherit_flag -> record_representation -> layout option
 
 (** Returns the layout at the given path in a mixed block shape.
     The path is a list of field indices for navigating into nested products. *)

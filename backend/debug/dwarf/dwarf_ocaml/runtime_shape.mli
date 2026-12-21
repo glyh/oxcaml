@@ -325,7 +325,8 @@ val variant_attribute_unboxed :
   t
 
 (** Attribute-unboxed record. Argument must have been flattened beforehand. See
-    [type_shape_to_complex_shape]. *)
+    [type_shape_to_complex_shape]. Also used for a record with a single inherit
+    field that is not boxed as a block, with the field in its boxed form. *)
 val record_attribute_unboxed : contents:string mixed_block_field -> t
 
 (** Mixed record with value layout. Fields must have been unarized beforehand.

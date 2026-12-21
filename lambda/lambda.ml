@@ -3528,6 +3528,13 @@ let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
   | Pgcignorableproductarray_set kinds -> Pgcignorableproductarray kinds
   | Punspecializedarray_set _ -> Punspecializedarray
 
+let record_box_layout inherit_ = function
+  | Record_mixed [ layout ]
+    when inherit_ = Inherited && not (is_addressable layout) ->
+      Some layout
+  | Record_mixed _ | Record_boxed | Record_unboxed | Record_inlined _
+  | Record_float | Record_ufloat -> None
+
 let layout_of_module_field repr pos =
   match repr with
   | Module_value_only _ -> layout_value_field

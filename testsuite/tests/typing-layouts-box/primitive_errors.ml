@@ -116,6 +116,33 @@ Error: The "%box" primitive cannot be used on vectors.
        Hint: Try using "%box_vec128" instead.
 |}]
 
+(* Singleton [inherit] records have the same SIMD restriction, whether the
+   field layout is known immediately or only after specialization. *)
+type ('a : any) binh = { inherit b : 'a }
+[%%expect{|
+type ('a : any) binh = { inherit b : 'a; }
+|}]
+
+let make_vec (x : int64x2#) = { b = x }
+[%%expect{|
+Line 1, characters 30-39:
+1 | let make_vec (x : int64x2#) = { b = x }
+                                  ^^^^^^^^^
+Error: The "%box" primitive cannot be used on vectors.
+       Hint: Try using "%box_vec128" instead.
+|}]
+
+let get_vec (r : int64x2# binh) =
+  let poly_ get r = r.b in
+  get r
+[%%expect{|
+Line 2, characters 20-23:
+2 |   let poly_ get r = r.b in
+                        ^^^
+Error: The "%unbox" primitive cannot be used on vectors.
+       Hint: Try using "%unbox_vec128" instead.
+|}]
+
 type contains_vector = { mutable v : int64x4#; u : unit# }
 let box_contains_vector (x : contains_vector#) = box x
 let unbox_contains_vector (x : contains_vector) : contains_vector# = unbox x

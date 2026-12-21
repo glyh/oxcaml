@@ -325,6 +325,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | Outval_record_unboxed
       | Outval_record_mixed of Mixed_block_shape.t
       | Outval_record_immediate
+      | Outval_record_box
 
     type outval_record =
       { rep : outval_record_rep;
@@ -384,15 +385,22 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | _ ->
           Outval_record_mixed (Mixed_block_shape.of_layouts shape)
 
-    let outval_rep_of_fields env fields =
+    let outval_mixed_record (shape : Types.mixed_product_shape) =
+      match shape with
+      | [| Void |] -> Outval_record_immediate
+      | [| field |] when not (Types.element_boxes_as_ordinary_block field) ->
+          Outval_record_box
+      | _ -> outval_mixed_rep shape
+
+    let outval_rep_of_fields ~mixed env fields =
       match Typedecl.compute_block_shape env fields with
       | `Not_mixed -> Some Outval_record_boxed
-      | `Mixed shape -> Some (outval_mixed_rep shape)
+      | `Mixed shape -> Some (mixed shape)
       | `Undetermined -> None
 
     (* For positions that don't change addressability *)
     let outval_rep_of_field_types env field_types =
-      outval_rep_of_fields env
+      outval_rep_of_fields ~mixed:outval_mixed_rep env
         (List.map
            (fun ty -> ty, Jkind_types.Kind_operator.Id)
            (field_types ()))
@@ -431,14 +439,15 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | Record_unboxed -> Some (not_inlined Outval_record_unboxed)
       | Record_boxed | Record_float | Record_ufloat ->
           Some (not_inlined Outval_record_boxed)
-      | Record_mixed shape -> Some (not_inlined (outval_mixed_rep shape))
+      | Record_mixed shape -> Some (not_inlined (outval_mixed_record shape))
       | Record_undetermined ->
           let fields =
             List.map2
               (fun lbl ty -> ty, Types.field_kind_operator lbl)
               lbl_list (field_types ())
           in
-          Option.map not_inlined (outval_rep_of_fields env fields)
+          Option.map not_inlined
+            (outval_rep_of_fields env fields ~mixed:outval_mixed_record)
       | Record_variable _ | Record_dummy _ ->
           Misc.fatal_error "variable or dummy record representation"
 
@@ -451,10 +460,12 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
     let access_field rep obj pos =
       match rep with
       | Outval_record_unboxed -> Field obj
+      | Outval_record_box ->
+          (* We don't print unboxed scalars. In particular, don't read a
+             field from what might be an immediate or a boxed float. *)
+          Abstract_field
       | Outval_record_immediate ->
-          (* an immediate constructor's fields are all void. (This is
-             unreachable due to eager sort checks elsewhere in the file, and
-             should be fixed once we print concrete unboxed values) *)
+          (* All-void constructor or singleton record boxing [void]. *)
           Void_field
       | Outval_record_boxed ->
           Field
